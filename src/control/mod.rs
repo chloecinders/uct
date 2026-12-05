@@ -31,7 +31,7 @@ pub struct ControlView {
     target: String,
     game_pid: Option<u32>,
     injecting: bool,
-    message: Option<(String, bool)>,
+    error: Option<String>,
     history: Vec<Past>,
     history_version: Option<u64>,
     processing: bool,
@@ -52,6 +52,7 @@ pub struct ControlView {
     show_settings: bool,
     auto_injected: Option<u32>,
     install: Option<install::Status>,
+    install_error: Option<String>,
     game_was_running: Option<bool>,
     install_update_due: Option<Instant>,
     install_update_failed: bool,
@@ -97,7 +98,7 @@ impl ControlView {
             target,
             game_pid: None,
             injecting: false,
-            message: None,
+            error: None,
             history: Vec::new(),
             history_version: None,
             processing: false,
@@ -118,6 +119,7 @@ impl ControlView {
             show_settings: false,
             auto_injected: None,
             install: None,
+            install_error: None,
             game_was_running: None,
             install_update_due: None,
             install_update_failed: false,
@@ -338,22 +340,48 @@ impl Render for ControlView {
             cx,
         );
 
-        let toast = self.toast.as_ref().map(|(text, _)| {
-            let palette = theme::palette();
+        let palette = theme::palette();
 
+        let toast = self.toast.as_ref().map(|(text, _)| {
             div()
-                .absolute()
-                .right(px(16.))
-                .bottom(px(16.))
                 .px_3()
                 .py_2()
                 .bg(to_rgba(palette.panel))
                 .border_1()
                 .border_color(to_rgba(palette.line))
-                .text_size(px(12.))
                 .text_color(to_rgba(palette.text))
                 .child(text.clone())
         });
+
+        let error = self.error.as_ref().map(|error| {
+            div()
+                .id("error")
+                .px_3()
+                .py_2()
+                .bg(to_rgba(palette.panel))
+                .border_1()
+                .border_color(to_rgba(palette.bad))
+                .text_color(to_rgba(palette.bad))
+                .cursor_pointer()
+                .child(error.clone())
+                .on_click(cx.listener(|view, _, _, cx| {
+                    view.error = None;
+                    cx.notify();
+                }))
+        });
+
+        let notices = div()
+            .absolute()
+            .right(px(16.))
+            .bottom(px(16.))
+            .max_w(px(480.))
+            .flex()
+            .flex_col()
+            .items_end()
+            .gap_2()
+            .text_size(px(12.))
+            .children(error)
+            .children(toast);
         div()
             .relative()
             .size_full()
@@ -413,6 +441,7 @@ impl Render for ControlView {
                                             ))
                                             .child(settings::panel(
                                                 self.install.clone(),
+                                                self.install_error.clone(),
                                                 self.locked(),
                                                 self.hidden(),
                                                 (self.attached() || self.reload.is_some())
@@ -453,6 +482,6 @@ impl Render for ControlView {
                         }
                     }),
             )
-            .children(toast)
+            .child(notices)
     }
 }

@@ -93,20 +93,7 @@ impl ControlView {
                     .bg(to_rgba(theme::palette().primary))
                     .child(img(theme::app_icon_text()).size_full()),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .truncate()
-                    .text_size(px(12.))
-                    .text_color(to_rgba(theme::palette().bad))
-                    .children(
-                        self.message
-                            .as_ref()
-                            .filter(|(_, ok)| !ok)
-                            .map(|(message, _)| message.clone()),
-                    ),
-            )
+            .child(div().flex_1())
             .child(
                 div()
                     .flex()

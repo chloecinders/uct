@@ -140,6 +140,7 @@ pub fn reset_position(header: &Header) {
 
 pub fn panel(
     install: Option<install::Status>,
+    install_error: Option<String>,
     locked: bool,
     hidden: bool,
     reloading: Option<bool>,
@@ -298,7 +299,7 @@ pub fn panel(
                         ),
                 )
                 .children(hook_row)
-                .children(install.map(|status| recording_row(status, cx)))
+                .children(install.map(|status| recording_row(status, install_error, cx)))
                 .child(update_row(cx)),
         )
 }
@@ -374,7 +375,11 @@ fn update_row(cx: &mut Context<ControlView>) -> impl IntoElement {
         )
 }
 
-fn recording_row(status: install::Status, cx: &mut Context<ControlView>) -> impl IntoElement {
+fn recording_row(
+    status: install::Status,
+    error: Option<String>,
+    cx: &mut Context<ControlView>,
+) -> impl IntoElement {
     let palette = theme::palette();
     let (button, note) = match &status {
         install::Status::NoGame => (
@@ -391,7 +396,7 @@ fn recording_row(status: install::Status, cx: &mut Context<ControlView>) -> impl
                 format!("Installed in {}.", dir.display())
             } else {
                 format!(
-                    "Installed in {}, from another version of uct. uct updates it once the game is closed.",
+                    "Installed in {}. outdated, please keep uct open for a moment after closing the game next time!",
                     dir.display()
                 )
             },
@@ -432,6 +437,13 @@ fn recording_row(status: install::Status, cx: &mut Context<ControlView>) -> impl
                 .text_color(to_rgba(palette.text_3))
                 .child(note),
         )
+        .children(error.map(|error| {
+            div()
+                .pl(px(100. + 12.))
+                .max_w(px(100. + 12. + 520.))
+                .text_color(to_rgba(palette.bad))
+                .child(error)
+        }))
 }
 
 fn note(text: &'static str) -> impl IntoElement {

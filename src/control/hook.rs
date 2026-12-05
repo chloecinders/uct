@@ -28,7 +28,7 @@ impl ControlView {
         match install::install(dir) {
             Ok(()) => {
                 if self.install_update_failed {
-                    self.message = None;
+                    self.install_error = None;
                 }
 
                 self.toast = Some((
@@ -37,13 +37,9 @@ impl ControlView {
                 ));
             }
             Err(error) => {
-                if !self.install_update_failed {
-                    self.message = Some((
-                        format!("Updating in-game recording failed, retrying: {error}"),
-                        false,
-                    ));
-                }
-
+                self.install_error = Some(format!(
+                    "Updating in-game recording failed, retrying: {error}"
+                ));
                 self.install_update_failed = true;
                 self.install_update_due = Some(Instant::now() + Duration::from_secs(3));
             }
@@ -55,7 +51,7 @@ impl ControlView {
         match update::restart() {
             Ok(()) => cx.quit(),
             Err(error) => {
-                self.message = Some((format!("Updating failed: {error}"), false));
+                self.error = Some(format!("Updating failed: {error}"));
                 cx.notify();
             }
         }
@@ -63,10 +59,8 @@ impl ControlView {
 
     pub fn set_installed(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.game_pid.is_some() {
-            self.message = Some((
-                "Close the game first: it keeps the files in its folder open".into(),
-                false,
-            ));
+            self.install_error =
+                Some("In-game recording can only be removed when the game is closed.".into());
 
             cx.notify();
             return;
@@ -80,7 +74,7 @@ impl ControlView {
             _ => Ok(()),
         };
 
-        self.message = result.err().map(|error| (error, false));
+        self.install_error = result.err();
         self.install = Some(install::status());
         cx.notify();
     }
@@ -118,8 +112,6 @@ impl ControlView {
             .store(UnloadRequest::Unload as u32, Ordering::Release);
 
         self.auto_injected = self.game_pid;
-        self.message = Some(("Unloading the hook".into(), true));
-
         cx.notify();
     }
 
@@ -134,12 +126,10 @@ impl ControlView {
 
         if resident {
             if !inject::loader_reloads(pid) {
-                self.message = Some((
-                    "The game was started with an older uct loader, restart the game to reload \
-                     the hook"
+                self.error = Some(
+                    "The game was started with an older uct loader, restart the game to reload the hook"
                         .into(),
-                    false,
-                ));
+                );
 
                 cx.notify();
                 return;
@@ -151,7 +141,7 @@ impl ControlView {
             };
 
             if let Err(error) = copied {
-                self.message = Some((format!("Reloading the hook failed: {error}"), false));
+                self.error = Some(format!("Reloading the hook failed: {error}"));
                 cx.notify();
                 return;
             }
@@ -174,7 +164,7 @@ impl ControlView {
             inject: !resident,
         });
 
-        self.message = Some(("Reloading the hook".into(), true));
+        self.error = None;
         cx.notify();
     }
 
@@ -185,10 +175,8 @@ impl ControlView {
 
         if reload.started.elapsed() >= Duration::from_secs(60) {
             self.reload = None;
-            self.message = Some((
-                "Reloading the hook timed out, see uct_hook.log in the temp folder".into(),
-                false,
-            ));
+            self.error =
+                Some("Reloading the hook timed out, see uct_hook.log in the temp folder".into());
             return;
         }
 
@@ -210,7 +198,7 @@ impl ControlView {
 
         if !self.injecting && self.attached() {
             self.reload = None;
-            self.message = None;
+            self.error = None;
             self.toast = Some((
                 "Hook reloaded".into(),
                 Instant::now() + Duration::from_secs(5),
@@ -235,7 +223,7 @@ impl ControlView {
                 .unload_request
                 .store(UnloadRequest::None as u32, Ordering::Release);
 
-            self.message = None;
+            self.error = None;
             cx.notify();
             return;
         }
@@ -243,14 +231,14 @@ impl ControlView {
         let dll = match inject::hook_dll_path() {
             Ok(dll) => dll,
             Err(error) => {
-                self.message = Some((error, false));
+                self.error = Some(error);
                 cx.notify();
                 return;
             }
         };
 
         self.injecting = true;
-        self.message = None;
+        self.error = None;
         cx.notify();
 
         let task = cx
@@ -267,10 +255,9 @@ impl ControlView {
                     view.reload = None;
                 }
 
-                view.message = match result {
-                    Ok(()) => None,
-                    Err(error) => Some((format!("Injection failed: {error}"), false)),
-                };
+                view.error = result
+                    .err()
+                    .map(|error| format!("Injection failed: {error}"));
 
                 cx.notify();
             })
