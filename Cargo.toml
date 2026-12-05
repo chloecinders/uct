@@ -1,0 +1,53 @@
+[workspace]
+members = ["shared", "hook", "loader", "xtask"]
+default-members = [".", "hook", "loader"]
+exclude = ["target"]
+
+[package]
+name = "uct"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+uct-shared = { path = "shared" }
+gpui = { version = "0.2.2", default-features = false, features = ["windows-manifest"] }
+raw-window-handle = "0.6"
+sha2 = "0.10"
+miniz_oxide = "0.8"
+v8 = "152"
+serde_json = "1"
+crc32fast = "1"
+png = "0.18"
+ureq = { version = "3", features = ["cookies", "json"] }
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Dwm",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_System_Time",
+    "Win32_Storage_FileSystem",
+] }
+velopack = "1.2.161"
+
+[build-dependencies]
+embed-resource = "3.0"
+
+[package.metadata.patch]
+crates = ["gpui"]
+
+[patch.crates-io]
+gpui = { path = "target/patch/gpui-0.2.2" }
+
+[profile.dev.package.uct-hook]
+opt-level = 2

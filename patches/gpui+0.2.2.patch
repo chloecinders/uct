@@ -1,0 +1,63 @@
+diff --git a/src/frame_export.rs b/src/frame_export.rs
+new file mode 100644
+index 0000000..9687107
+--- /dev/null
++++ b/src/frame_export.rs
+@@ -0,0 +1,26 @@
++use std::cell::RefCell;
++use windows::Win32::Graphics::Direct3D11::{ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D};
++
++pub type FrameHook =
++    Box<dyn FnMut(isize, &ID3D11Device, &ID3D11DeviceContext, &ID3D11Texture2D)>;
++
++thread_local! {
++    static HOOK: RefCell<Option<FrameHook>> = const { RefCell::new(None) };
++}
++
++pub fn set_frame_hook(hook: Option<FrameHook>) {
++    HOOK.with(|h| *h.borrow_mut() = hook);
++}
++
++pub(crate) fn run(
++    hwnd: isize,
++    device: &ID3D11Device,
++    context: &ID3D11DeviceContext,
++    frame: &ID3D11Texture2D,
++) {
++    HOOK.with(|h| {
++        if let Some(hook) = h.borrow_mut().as_mut() {
++            hook(hwnd, device, context, frame);
++        }
++    });
++}
+diff --git a/src/gpui.rs b/src/gpui.rs
+index 805dbbd..fcfb784 100644
+--- a/src/gpui.rs
++++ b/src/gpui.rs
+@@ -20,6 +20,9 @@ pub mod colors;
+ mod element;
+ mod elements;
+ mod executor;
++#[cfg(target_os = "windows")]
++#[allow(missing_docs)]
++pub mod frame_export;
+ mod geometry;
+ mod global;
+ mod input;
+diff --git a/src/platform/windows/directx_renderer.rs b/src/platform/windows/directx_renderer.rs
+index 2baa237..f7c0f73 100644
+--- a/src/platform/windows/directx_renderer.rs
++++ b/src/platform/windows/directx_renderer.rs
+@@ -202,6 +202,12 @@ impl DirectXRenderer {
+
+     #[inline]
+     fn present(&mut self) -> Result<()> {
++        crate::frame_export::run(
++            self.hwnd.0 as isize,
++            &self.devices.device,
++            &self.devices.device_context,
++            &self.resources.render_target,
++        );
+         let result = unsafe { self.resources.swap_chain.Present(0, DXGI_PRESENT(0)) };
+         result.ok().context("Presenting swap chain failed")
+     }
